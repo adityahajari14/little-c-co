@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { useCartStore } from "@/lib/cart-store";
-import { cartLineInfo, getPricingRule } from "@/lib/pricing";
+import { cartLineInfo, countPlaceCardSets, getPricingRule, lineCustomizations } from "@/lib/pricing";
 
 function formatPrice(value: number) {
   return `₹${Math.max(0, value).toLocaleString("en-IN")}`;
@@ -14,10 +14,11 @@ export default function CartPage() {
   const removeItem = useCartStore((state) => state.removeItem);
   const clearCart = useCartStore((state) => state.clearCart);
 
-  const subtotal = useMemo(
-    () => items.reduce((sum, item) => sum + cartLineInfo(item).lineTotal, 0),
-    [items],
-  );
+  const linePrices = useMemo(() => {
+    const placeCardSets = countPlaceCardSets(items);
+    return items.map((item) => cartLineInfo(item, placeCardSets));
+  }, [items]);
+  const subtotal = linePrices.reduce((sum, info) => sum + info.lineTotal, 0);
   const totalItems = useMemo(
     () => items.reduce((sum, item) => sum + item.quantity, 0),
     [items],
@@ -78,7 +79,8 @@ export default function CartPage() {
               <div>
                 {items.map((item, index) => {
                   const lineKey = item.key ?? item.id;
-                  const info = cartLineInfo(item);
+                  const info = linePrices[index];
+                  const customizations = lineCustomizations(item, item.customizations);
 
                   return (
                   <article
@@ -111,9 +113,9 @@ export default function CartPage() {
                             {formatPrice(info.unitPrice)}
                             {getPricingRule(item.slug)?.kind === "tiered" ? " each" : ""}
                           </p>
-                          {item.customizations && item.customizations.length > 0 && (
+                          {customizations.length > 0 && (
                             <div className="mt-2 space-y-1 font-(family-name:--font-body) text-sm leading-6 text-black/60">
-                              {item.customizations.map((customization) => (
+                              {customizations.map((customization) => (
                                 <p key={`${customization.key}-${customization.value}`}>
                                   {customization.key}: {customization.value}
                                 </p>

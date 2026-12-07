@@ -868,10 +868,8 @@ const CARD_HOLDER: ProductOptionSchema = {
 };
 
 // ---------------------------------------------------------------------------
-// PRODUCT 12 — Personalised Calligraphed Place Cards (set-priced: 6–30 pieces)
-// Serves up to 30, minimum 5 (sets of 5). The set-size selector is
-// rendered by the product page from the pricing rule, so this schema carries no
-// quantity field.
+// PRODUCT 12 — Personalised Calligraphed Place Cards (sets of 5)
+// The product page renders the quantity selector from the pricing rule.
 // ---------------------------------------------------------------------------
 const PLACE_CARDS: ProductOptionSchema = {
   type: "place-cards",

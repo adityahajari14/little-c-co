@@ -26,6 +26,15 @@ export async function getProducts(): Promise<StoreProduct[]> {
       const normalized = normalizeWooProduct(product);
       return {
         ...normalized,
+        images: normalized.slug === "calligraphed-place-cards"
+          ? [
+              ...normalized.images,
+              {
+                src: "/products/calligraphed-place-cards-doily.webp",
+                alt: "Three white doily place cards with hand-calligraphed names beside silver cutlery",
+              },
+            ]
+          : normalized.images,
         description: stripHtml(normalized.description),
         shortDescription: stripHtml(normalized.shortDescription),
       };

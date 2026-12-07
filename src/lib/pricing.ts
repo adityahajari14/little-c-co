@@ -1,8 +1,8 @@
 // ---------------------------------------------------------------------------
 // Little C Co. pricing system — quantity-tier and set-based pricing.
 //
-// Transcribed verbatim from "Littlecco. Pricing System.docx". This module is the
-// single source of truth for effective prices; the WooCommerce `regular_price`
+// Based on "Littlecco. Pricing System.docx" and subsequent pricing updates.
+// This module is the single source of truth for effective prices; the WooCommerce `regular_price`
 // on these products is only a fallback / catalogue-card figure.
 //
 // Rules are keyed by product SLUG. Both the storefront (product page, cart,
@@ -44,13 +44,12 @@ export type PricingRule =
       tiers: SetTier[];
     };
 
-const MIRROR_STYLE_TIERS: QtyTier[] = [
-  { min: 1, max: 3, perUnit: 1299 },
-  { min: 4, max: 9, perUnit: 1149 },
-  { min: 10, max: 24, perUnit: 999 },
-  { min: 25, max: 49, perUnit: 899 },
-  { min: 50, max: 99, perUnit: 799 },
-  { min: 100, max: null, perUnit: 699 },
+const SHARED_BULK_TIERS: QtyTier[] = [
+  { min: 1, max: 3, perUnit: 999 },
+  { min: 4, max: 9, perUnit: 950 },
+  { min: 10, max: 24, perUnit: 900 },
+  { min: 25, max: 49, perUnit: 830 },
+  { min: 50, max: 99, perUnit: 750 },
 ];
 
 const FRAME_TOTE_TIERS: QtyTier[] = [
@@ -60,15 +59,6 @@ const FRAME_TOTE_TIERS: QtyTier[] = [
   { min: 25, max: 49, perUnit: 1149 },
   { min: 50, max: 99, perUnit: 1099 },
   { min: 100, max: null, perUnit: 999 },
-];
-
-const CARD_HOLDER_TIERS: QtyTier[] = [
-  { min: 1, max: 3, perUnit: 999 },
-  { min: 4, max: 9, perUnit: 899 },
-  { min: 10, max: 24, perUnit: 799 },
-  { min: 25, max: 49, perUnit: 749 },
-  { min: 50, max: 99, perUnit: 699 },
-  { min: 100, max: null, perUnit: 649 },
 ];
 
 const WINE_GLASS_TIERS: QtyTier[] = [
@@ -101,27 +91,31 @@ const COLOGNE_DISPENSER_TIERS: QtyTier[] = [
   { min: 100, max: null, perUnit: 649 },
 ];
 
-const CANDLE_MATCH_TIERS: QtyTier[] = [
-  { min: 1, max: 3, perUnit: 1149 },
-  { min: 4, max: 9, perUnit: 1049 },
-  { min: 10, max: 24, perUnit: 949 },
-  { min: 25, max: 49, perUnit: 899 },
-  { min: 50, max: null, perUnit: 799 },
-];
+const PLACE_CARDS_SLUG = "calligraphed-place-cards";
 
 // Keyed by product slug (WooCommerce slug).
 export const PRICING_RULES: Record<string, PricingRule> = {
-  "personalised-compact-mirror": { kind: "tiered", basePrice: 1299, tiers: MIRROR_STYLE_TIERS },
+  "personalised-compact-mirror": {
+    kind: "tiered",
+    basePrice: 999,
+    tiers: [...SHARED_BULK_TIERS, { min: 100, max: null, perUnit: 699 }],
+  },
   "personalised-frame": { kind: "tiered", basePrice: 1499, tiers: FRAME_TOTE_TIERS },
   "handpainted-tote-bag": { kind: "tiered", basePrice: 1499, tiers: FRAME_TOTE_TIERS },
-  "engraved-custom-card-holder": { kind: "tiered", basePrice: 999, tiers: CARD_HOLDER_TIERS },
+  "engraved-custom-card-holder": {
+    kind: "tiered",
+    basePrice: 999,
+    tiers: [...SHARED_BULK_TIERS, { min: 100, max: null, perUnit: 649 }],
+  },
   "personalised-wine-glass": { kind: "tiered", basePrice: 1799, tiers: WINE_GLASS_TIERS },
   "personalised-glass-ring-box": { kind: "tiered", basePrice: 1699, tiers: RING_BOX_TIERS },
   "cologne-dispenser": { kind: "tiered", basePrice: 999, tiers: COLOGNE_DISPENSER_TIERS },
-  "the-candle-match-set": { kind: "tiered", basePrice: 1149, tiers: CANDLE_MATCH_TIERS },
+  "the-candle-match-set": {
+    kind: "tiered",
+    basePrice: 999,
+    tiers: [...SHARED_BULK_TIERS, { min: 100, max: null, perUnit: 799 }],
+  },
 
-  // Sets of 6. Per-set price by number of sets (1 / 2–3 / 4+). Place cards and
-  // napkins serve a maximum of 30 (5 sets); cutlery takes bulk orders (no cap).
   "linen-handpainted-table-napkins": {
     kind: "set",
     setSize: 6,
@@ -132,11 +126,16 @@ export const PRICING_RULES: Record<string, PricingRule> = {
       { minSets: 4, maxSets: null, perSet: 3594 },
     ],
   },
-  "calligraphed-place-cards": {
+  [PLACE_CARDS_SLUG]: {
     kind: "set",
     setSize: 5,
-    maxSets: 6, // 6 sets of 5 = 30 place cards
-    tiers: [{ minSets: 1, maxSets: null, perSet: 799 }],
+    maxSets: null,
+    tiers: [
+      { minSets: 1, maxSets: 1, perSet: 799 },
+      { minSets: 2, maxSets: 4, perSet: 750 },
+      { minSets: 5, maxSets: 9, perSet: 699 },
+      { minSets: 10, maxSets: null, perSet: 649 },
+    ],
   },
   "engraved-personalised-cutlery": {
     kind: "set",
@@ -185,6 +184,7 @@ export function priceTiered(
 export function priceSet(
   rule: Extract<PricingRule, { kind: "set" }>,
   numSetsInput: number,
+  orderSets?: number,
 ): {
   numSets: number;
   pieces: number;
@@ -194,9 +194,10 @@ export function priceSet(
 } {
   const cap = rule.maxSets ?? Number.POSITIVE_INFINITY;
   const numSets = Math.min(cap, Math.max(1, Math.floor(numSetsInput) || 1));
+  const tierSets = Math.max(numSets, orderSets ?? numSets);
   const tier =
     rule.tiers.find(
-      (t) => numSets >= t.minSets && (t.maxSets === null || numSets <= t.maxSets),
+      (t) => tierSets >= t.minSets && (t.maxSets === null || tierSets <= t.maxSets),
     ) ?? rule.tiers[rule.tiers.length - 1];
   return {
     numSets,
@@ -220,48 +221,59 @@ export function getFromPrice(slug: string | undefined | null): number | null {
   return rule.basePrice;
 }
 
-/**
- * Live unit price + line total for a cart/checkout line. Tiered products
- * recompute from quantity; set-priced and flat products use the stored price.
- * Shared by the cart page and the checkout summary.
- */
-export function cartLineInfo(line: {
-  slug: string;
-  price: number;
+type PricingLine = {
+  slug: string | undefined | null;
   quantity: number;
-}): { unitPrice: number; lineTotal: number } {
+};
+
+/** Different place-card personalizations share one order-wide tier. */
+export function countPlaceCardSets(lines: readonly PricingLine[]): number {
+  return lines.reduce(
+    (total, line) => total + (line.slug === PLACE_CARDS_SLUG ? line.quantity : 0),
+    0,
+  );
+}
+
+export function lineCustomizations(
+  line: PricingLine,
+  customizations: { key: string; value: string }[] = [],
+) {
+  if (line.slug !== PLACE_CARDS_SLUG) return customizations;
+
+  const rule = PRICING_RULES[PLACE_CARDS_SLUG];
+  if (rule.kind !== "set") return customizations;
+
+  return [
+    {
+      key: "Quantity",
+      value: `${line.quantity} × set of ${rule.setSize} (${line.quantity * rule.setSize} cards)`,
+    },
+    ...customizations.filter(({ key }) => key !== "Quantity"),
+  ];
+}
+
+function resolveLinePricing(line: PricingLine, placeCardSets?: number) {
   const rule = getPricingRule(line.slug);
   if (rule?.kind === "tiered") {
     const { unitPrice, lineTotal } = priceTiered(rule, line.quantity);
     return { unitPrice, lineTotal };
   }
   if (rule?.kind === "set") {
-    // `quantity` on a set line is the number of sets.
-    const { perSet, lineTotal } = priceSet(rule, line.quantity);
+    const orderSets = line.slug === PLACE_CARDS_SLUG ? placeCardSets : undefined;
+    const { perSet, lineTotal } = priceSet(rule, line.quantity, orderSets);
     return { unitPrice: perSet, lineTotal };
   }
-  return { unitPrice: line.price, lineTotal: line.price * line.quantity };
+  return null;
 }
 
-/**
- * Authoritative line total for any cart/checkout line.
- * - tiered: computed from quantity
- * - set:    computed from quantity (= number of sets)
- * - no rule / bad input: null → caller falls back to WooCommerce's own price
- */
-export function resolveLineTotal(args: {
-  slug: string | undefined | null;
-  quantity: number;
-  /** Kept for call-site compatibility; set pricing derives everything from quantity. */
-  setPieces?: number | null;
-}): number | null {
-  const rule = getPricingRule(args.slug);
-  if (!rule) return null;
-  const qty = Math.max(1, Math.floor(args.quantity) || 1);
+export function cartLineInfo(line: PricingLine & { price: number }, placeCardSets: number) {
+  return resolveLinePricing(line, placeCardSets) ?? {
+    unitPrice: line.price,
+    lineTotal: line.price * line.quantity,
+  };
+}
 
-  if (rule.kind === "tiered") {
-    return priceTiered(rule, qty).lineTotal;
-  }
-
-  return priceSet(rule, qty).lineTotal;
+/** Returns null for products that use WooCommerce pricing. */
+export function resolveLineTotal(line: PricingLine, placeCardSets: number): number | null {
+  return resolveLinePricing(line, placeCardSets)?.lineTotal ?? null;
 }
